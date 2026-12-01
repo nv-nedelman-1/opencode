@@ -1,6 +1,6 @@
 export * as SessionUsage from "./usage.js"
 
-import type { Usage } from "@opencode/ai/effect"
+import { Usage } from "@opencode/ai/effect"
 import { Money } from "@opencode/schema/money"
 import type { TokenUsage } from "@opencode/schema/token-usage"
 import type { Model } from "@opencode/schema/model"
@@ -10,7 +10,7 @@ const safe = (value: number | undefined) => Math.max(0, finite(value ?? 0))
 
 export const tokens = (usage: Usage | undefined): TokenUsage.Info => ({
   input: safe(usage?.nonCachedInputTokens),
-  output: safe(usage?.visibleOutputTokens),
+  output: safe(usage && Usage.visibleOutputTokens(usage)),
   reasoning: safe(usage?.reasoningTokens),
   cache: {
     read: safe(usage?.cacheReadInputTokens),
@@ -19,7 +19,6 @@ export const tokens = (usage: Usage | undefined): TokenUsage.Info => ({
 })
 
 // Catalog pricing is the fallback for endpoints that don't report what they charged (`Usage.cost`).
-// TODO(#35765): Normalize Copilot's reported billed amount into `Usage.cost`.
 export function calculateCost(costs: Model.Info["cost"], usage: TokenUsage.Info) {
   const context = usage.input + usage.cache.read + usage.cache.write
   const tier = costs

@@ -340,7 +340,7 @@ describe("OpenRouter", () => {
             model: OpenRouter.configure({ apiKey: "test-key" }).model("qwen/qwen3.8-flash"),
             cache: "none",
             prompt: "Hello",
-            ...(maxTokens === undefined ? {} : { generation: { maxTokens } }),
+            ...(maxTokens === undefined ? {} : { maxTokens }),
             providerOptions: { reasoning: value },
           }),
         ).pipe(Effect.map((prepared) => prepared.body.reasoning))
@@ -372,7 +372,7 @@ describe("OpenRouter", () => {
             },
           }).model("anthropic/claude-3.7-sonnet:thinking"),
           prompt: "Think briefly.",
-          promptCacheKey: "session_123",
+          affinity: "session_123",
         }),
       )
 
@@ -437,7 +437,7 @@ describe("OpenRouter", () => {
         ai.request({
           model: OpenRouter.configure({ apiKey: "test-key" }).model("openai/gpt-4o-mini"),
           prompt: "Hello",
-          promptCacheKey: "session_123",
+          affinity: "session_123",
           cache: "none",
         }),
       )
@@ -496,7 +496,7 @@ describe("OpenRouter", () => {
         ),
       )
 
-      expect(response.finishReason).toEqual({ normalized: "stop", raw: "end_turn" })
+      expect(response.finish).toEqual({ reason: "stop", raw: "end_turn" })
     }),
   )
 

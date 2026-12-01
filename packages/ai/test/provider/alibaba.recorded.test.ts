@@ -1,10 +1,11 @@
 import { describe, expect } from "bun:test"
 import { Effect } from "effect"
-import { ai, LLMEvent, type LLMResponse, Message, ToolDefinition } from "../../src/effect.js"
+import { ai, LLMEvent, Message, ToolDefinition } from "../../src/effect.js"
+import { type LLMResponse } from "../../src/schema/index.js"
 import { Alibaba } from "../../src/providers.js"
-import { LLMClient } from "../../src/route.js"
 import { compileRequest } from "../../src/route/client.js"
 import { recordedTests } from "../recorded-test.js"
+import { generateResponse } from "../lib/response.js"
 
 const alibaba = Alibaba.configure({ region: "ap-southeast-1", apiKey: process.env.ALIBABA_API_KEY ?? "fixture" })
 const weather = ToolDefinition.make({
@@ -39,7 +40,7 @@ for (const api of ["chat", "messages", "responses"] as const) {
               model: alibaba[api]("qwen3.8-max"),
               prompt: "What is 173 multiplied by 219? Reply with only the final integer.",
               providerOptions: api === "messages" ? { effort } : { reasoningEffort: effort },
-              generation: { maxTokens: 4096 },
+              maxTokens: 4096,
             })
             const compiled = yield* compileRequest(request)
             expect(compiled.body.enable_thinking).toBeUndefined()
@@ -51,10 +52,10 @@ for (const api of ["chat", "messages", "responses"] as const) {
                   ? compiled.body.output_config?.effort
                   : compiled.body.reasoning?.effort,
             ).toBe(effort)
-            const response = yield* LLMClient.generate(request)
+            const response = yield* generateResponse(request)
             expect(response.text.replaceAll(",", "")).toContain("37887")
             expect(response.reasoning.length > 0).toBe(effort !== "none")
-            expect(response.finishReason.normalized).toBe("stop")
+            expect(response.finish.reason).toBe("stop")
             expectUsage(response)
           }),
         120_000,
@@ -77,11 +78,11 @@ for (const api of ["chat", "messages", "responses"] as const) {
             prompt:
               "We have a budget of 38000 dollars for 219 trips costing 173 dollars each. Calculate whether that is affordable. If it is, use get_weather to look up the current weather in Paris. After receiving the result, report the weather in one short sentence.",
             tools: [weather],
-            generation: { maxTokens: 4096 },
+            maxTokens: 4096,
           })
-          const first = yield* LLMClient.generate(request)
+          const first = yield* generateResponse(request)
           expect(first.toolCalls).toMatchObject([{ name: "get_weather", input: { city: "Paris" } }])
-          expect(first.finishReason.normalized).toBe("tool-calls")
+          expect(first.finish.reason).toBe("tool-calls")
           expect(first.reasoning.length).toBeGreaterThan(0)
           expect(first.events.some(LLMEvent.is.toolInputDelta)).toBe(true)
           expectUsage(first)
@@ -96,10 +97,10 @@ for (const api of ["chat", "messages", "responses"] as const) {
             ],
           }
           expectReasoning(api, (yield* compileRequest(continuation)).body, first)
-          const second = yield* LLMClient.generate(continuation)
+          const second = yield* generateResponse(continuation)
           expect(second.text.toLowerCase()).toContain("sunny")
           expect(second.toolCalls).toHaveLength(0)
-          expect(second.finishReason.normalized).toBe("stop")
+          expect(second.finish.reason).toBe("stop")
           expectUsage(second)
           const followUp = {
             ...continuation,
@@ -110,10 +111,10 @@ for (const api of ["chat", "messages", "responses"] as const) {
             ],
           }
           expectReasoning(api, (yield* compileRequest(followUp)).body, first)
-          const third = yield* LLMClient.generate(followUp)
+          const third = yield* generateResponse(followUp)
           expect(third.text).toContain("18")
           expect(third.toolCalls).toHaveLength(0)
-          expect(third.finishReason.normalized).toBe("stop")
+          expect(third.finish.reason).toBe("stop")
           expectUsage(third)
         }),
       180_000,

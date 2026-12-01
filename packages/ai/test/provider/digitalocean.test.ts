@@ -15,9 +15,8 @@ describe("DigitalOcean", () => {
       headers: { "X-Test": "fixture" },
       body: { temperature: 0 },
     })
-    expect(model.route.defaults?.http).toMatchObject({
-      headers: { "X-Test": "fixture" },
-      body: { temperature: 0 },
+    expect(model.options).toMatchObject({
+      http: { headers: { "X-Test": "fixture" }, body: { temperature: 0 } },
     })
   })
 

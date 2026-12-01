@@ -24,8 +24,8 @@ for (const model of [
   OpenAI.model("fixture", {}),
   Azure.responsesModel("fixture", { resourceName: "test" }),
   XAI.model("fixture", {}),
-  openai.route.with({ headers: { "x-test": "test" } }).model({ id: "fixture" }),
-  LanguageModel.update(openai, { defaults: { generation: { maxTokens: 100 } } }),
+  openai.route.with({ http: { headers: { "x-test": "test" } } }).model({ id: "fixture" }),
+  LanguageModel.update(openai, { options: { maxTokens: 100 } }),
   LanguageModel.make(LanguageModel.input(openai)),
 ]) {
   ai.compact(ai.request({ model, prompt: "hello" }))

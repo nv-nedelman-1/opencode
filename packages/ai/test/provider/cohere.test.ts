@@ -6,6 +6,7 @@ import { compileRequest } from "../../src/route/client.js"
 import { it } from "../lib/effect.js"
 import { fixedResponse } from "../lib/http.js"
 import { sseEvents } from "../lib/sse.js"
+import { generateResponse } from "../lib/response.js"
 
 const cohere = Cohere.configure({ apiKey: "fixture" })
 
@@ -14,7 +15,7 @@ test("Cohere exposes native and compatible endpoints without Core remapping", ()
   expect(cohere.chat("command-a-03-2025").route.endpoint.baseURL).toBe("https://api.cohere.ai/compatibility/v1")
   expect(
     Cohere.model("command-a-03-2025", { apiKey: "fixture", headers: { "X-Test": "yes" }, body: { temperature: 0 } })
-      .route.defaults?.http,
+      .options?.http,
   ).toMatchObject({ body: { temperature: 0 } })
 })
 
@@ -32,7 +33,9 @@ it.effect("Cohere lowers native history, thinking, tools, and sampling", () =>
         tools: [{ name: "lookup", description: "Look up a city", inputSchema: { type: "object", properties: {} } }],
         toolChoice: "required",
         providerOptions: { thinking: { tokenBudget: 128 } },
-        generation: { maxTokens: 2048, topP: 0.9, topK: 10 },
+        maxTokens: 2048,
+        topP: 0.9,
+        topK: 10,
       }),
     )
     expect(prepared.body).toMatchObject({
@@ -69,7 +72,7 @@ it.effect("Cohere compatibility omits unsupported OpenAI fields", () =>
         model: cohere.chat("command-a-reasoning-08-2025"),
         prompt: "Hello",
         providerOptions: { reasoningEffort: "high" },
-        generation: { maxTokens: 64 },
+        maxTokens: 64,
       }),
     )
     expect(prepared.body).toMatchObject({ reasoning_effort: "high", max_tokens: 64, stream: true })
@@ -81,7 +84,7 @@ it.effect("Cohere compatibility omits unsupported OpenAI fields", () =>
 
 it.effect("Cohere maps inclusive usage while retaining distinct billed units", () =>
   Effect.gen(function* () {
-    const response = yield* LLMClient.generate(
+    const response = yield* generateResponse(
       ai.request({ model: cohere.model("command-a-03-2025"), prompt: "Hi" }),
     ).pipe(
       Effect.provide(
@@ -148,7 +151,7 @@ it.effect("Cohere ignores unknown stream events but rejects malformed known ones
       { type: "content-end", index: 0 },
       { type: "message-end", delta: { finish_reason: "COMPLETE" } },
     )
-    expect(response.text).toBe("OK")
+    expect(Message.text(response.message)).toBe("OK")
 
     const error = yield* generate(
       { type: "message-start" },
@@ -161,7 +164,7 @@ it.effect("Cohere ignores unknown stream events but rejects malformed known ones
 
 it.effect("Cohere preserves native tool plans in continued history", () =>
   Effect.gen(function* () {
-    const response = yield* LLMClient.generate(
+    const response = yield* generateResponse(
       ai.request({ model: cohere.model("command-a-03-2025"), prompt: "Hi" }),
     ).pipe(
       Effect.provide(
@@ -231,7 +234,7 @@ it.effect("Cohere fits thinking budgets under the output limit", () =>
         model: cohere.model("command-a-reasoning-08-2025"),
         prompt: "Hi",
         providerOptions: { thinking: { tokenBudget: 31_999 } },
-        generation: { maxTokens: 4096 },
+        maxTokens: 4096,
       }),
     )
     expect(prepared.body.thinking).toEqual({ type: "enabled", token_budget: 2048 })
